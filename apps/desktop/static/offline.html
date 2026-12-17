@@ -38,7 +38,10 @@
         document.getElementById('text').textContent = w[1]
         document.getElementById('retry').textContent = w[2]
       }
-      document.getElementById('retry').onclick = () => { const server = new URLSearchParams(location.search).get('server'); if (server && /^https?:\/\/[^/]+$/.test(server)) location.href = `${server}/` }
+      const retry = () => { const server = new URLSearchParams(location.search).get('server'); if (server && /^https?:\/\/[^/]+$/.test(server)) location.href = `${server}/` }
+      document.getElementById('retry').onclick = retry
+      window.addEventListener('online', retry)
+      setInterval(() => { if (!document.hidden) retry() }, 30000)
     </script>
   </body>
 </html>
