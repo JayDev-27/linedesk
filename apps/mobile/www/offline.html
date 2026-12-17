@@ -39,7 +39,12 @@
         document.getElementById('retry').textContent = w[2]
       }
       const configuredServer = () => {
-        const s = (window.Capacitor?.getServerUrl?.() || window.__linedeskServer || '').replace(/\/+$/, '')
+        const s = (
+          window.Capacitor?.getServerUrl?.() ||
+          window.__linedeskBridge?.getServerUrl?.() ||
+          window.__linedeskServer ||
+          ''
+        ).replace(/\/+$/, '')
         return /^https?:\/\/[^/]+$/.test(s) ? `${s}/` : 'https://app.linedesk.ai/'
       }
       const retry = () => { location.href = configuredServer() }

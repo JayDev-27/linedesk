@@ -1,13 +1,11 @@
 package ai.linedesk.app;
 
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
-import androidx.webkit.WebViewCompat;
-import androidx.webkit.WebViewFeature;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
-import java.util.Collections;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
@@ -32,17 +30,14 @@ public class MainActivity extends BridgeActivity {
 
         Bridge bridge = getBridge();
         if (bridge == null) return;
-        String serverUrl = bridge.getServerUrl();
-        String localUrl = bridge.getLocalUrl();
-        if (serverUrl == null || localUrl == null) return;
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            try {
-                WebViewCompat.addDocumentStartJavaScript(
-                    bridge.getWebView(),
-                    "window.__linedeskServer=" + JSONObject.quote(serverUrl) + ";",
-                    Collections.singleton(localUrl)
-                );
-            } catch (IllegalArgumentException ignored) {}
+        final String serverUrl = bridge.getServerUrl();
+        if (serverUrl != null) {
+            bridge.getWebView().addJavascriptInterface(new Object() {
+                @JavascriptInterface
+                public String getServerUrl() {
+                    return serverUrl;
+                }
+            }, "__linedeskBridge");
         }
     }
 
