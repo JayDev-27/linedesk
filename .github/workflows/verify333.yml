@@ -31,15 +31,18 @@ jobs:
         timeout-minutes: 6
         run: |
           xcrun simctl list devices available
-          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in reversed(list(json.load(sys.stdin)["devices"].values())) for d in ds if d["name"].startswith("iPhone")))')
-          xcrun simctl boot "$device" || true
-          xcrun simctl bootstatus "$device" -b
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in sorted(json.load(sys.stdin)["devices"].items(),key=lambda pair: ("iOS-18" not in pair[0],pair[0])) for d in ds if d["name"].startswith("iPhone")))')
+          echo "$device"
+          xcrun simctl boot "$device"
+          open -a Simulator --args -CurrentDeviceUDID "$device"
+          sleep 45
+          xcrun simctl list devices booted
           echo "device=$device" >> "$GITHUB_ENV"
       - name: Launch offline
         run: |
           xcrun simctl install "$device" "$app"
           xcrun simctl launch "$device" ai.linedesk.app
-          sleep 15
+          sleep 25
           xcrun simctl io "$device" screenshot /tmp/offline.png
       - name: Check the actual simulator display
         run: |
