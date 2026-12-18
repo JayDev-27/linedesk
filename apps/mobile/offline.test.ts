@@ -13,14 +13,26 @@ test('the iOS offline page dismisses the launch splash without the hosted app', 
   const location = { href: '' }
   const Capacitor = {
     getPlatform: () => 'ios',
-    getServerUrl: () => 'https://example.org',
-    Plugins: { SplashScreen: { hide: () => { hidden = true } } },
+    getServerUrl: () => 'https://example.org/',
+    Plugins: {
+      SplashScreen: {
+        hide: () => {
+          hidden = true
+        },
+      },
+    },
   }
-  const context = { navigator: { language: 'en' }, location, document: { getElementById: () => retry } }
-  runInNewContext(script, { ...context, window: { Capacitor } })
+  const window = { addEventListener() {} }
+  const context = {
+    setInterval() {},
+    navigator: { language: 'en' },
+    location,
+    document: { getElementById: () => retry },
+  }
+  runInNewContext(script, { ...context, window: { ...window, Capacitor } })
   assert.ok(hidden)
   retry.onclick()
-  assert.equal(location.href, 'https://example.org')
+  assert.equal(location.href, 'https://example.org/')
   // Android can serve the same fallback without a Capacitor bridge.
-  runInNewContext(script, { ...context, window: {} })
+  runInNewContext(script, { ...context, window })
 })
