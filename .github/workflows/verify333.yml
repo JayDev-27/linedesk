@@ -21,18 +21,28 @@ jobs:
       - working-directory: apps/mobile
         run: |
           set -eo pipefail
-          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')
-          xcrun simctl boot "$device" || true
-          xcrun simctl bootstatus "$device" -b
           /usr/libexec/PlistBuddy -c "Add :WKAppBoundDomains:1 string localhost" ios/App/App/Info.plist
           LINEDESK_APP_URL=http://localhost:4999 pnpm exec cap sync ios
           cd ios/App
-          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination "id=$device" -derivedDataPath /tmp/iosbuild CODE_SIGNING_ALLOWED=NO build | tail -30
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/iosbuild CODE_SIGNING_ALLOWED=NO build | tail -30
           app=$(find /tmp/iosbuild/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          echo "app=$app" >> "$GITHUB_ENV"
+      - name: Boot an iPhone simulator
+        timeout-minutes: 6
+        run: |
+          xcrun simctl list devices available
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in reversed(list(json.load(sys.stdin)["devices"].values())) for d in ds if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device" -b
+          echo "device=$device" >> "$GITHUB_ENV"
+      - name: Launch offline
+        run: |
           xcrun simctl install "$device" "$app"
           xcrun simctl launch "$device" ai.linedesk.app
-          sleep 6
+          sleep 15
           xcrun simctl io "$device" screenshot /tmp/offline.png
+      - name: Check the actual simulator display
+        run: |
           cat >/tmp/check.swift <<'SWIFT'
           import Vision
           let req = VNRecognizeTextRequest()
@@ -42,8 +52,25 @@ jobs:
           if !text.lowercased().contains("try again") { exit(1) }
           SWIFT
           swift /tmp/check.swift
+      - name: Exercise the button handler after starting a local web server
+        run: |
+          xcrun simctl terminate "$device" ai.linedesk.app
+          echo "<script>setTimeout(() => document.getElementById('retry').click(), 12000)</script>" >> "$app/public/offline.html"
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" ai.linedesk.app
+          sleep 7
+          mkdir /tmp/recovered
+          echo '<html><body><h1 style="font-size:60px">Recovered</h1></body></html>' >/tmp/recovered/index.html
+          python3 -m http.server --directory /tmp/recovered 4999 >/tmp/recovery.log 2>&1 &
+          sleep 14
+          cat /tmp/recovery.log
+          xcrun simctl io "$device" screenshot /tmp/recovered.png
+          sed 's/offline.png/recovered.png/g;s/try again/recovered/g' /tmp/check.swift >/tmp/retry.swift
+          swift /tmp/retry.swift
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: simulator
-          path: /tmp/offline.png
+          path: |
+            /tmp/offline.png
+            /tmp/recovered.png
